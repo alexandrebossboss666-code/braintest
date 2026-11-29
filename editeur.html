@@ -110,6 +110,8 @@ body.carry-hint .hcell{display:flex}
 .rec small{font-weight:400}
 .rec.ok{background:#e3f3da;border-color:#3f7a2b}
 .rec.ko{background:#f8dcdc;border-color:#c0342c}
+.alt{position:relative;width:78%;margin:0 auto 14px}
+.alt .ans{width:100%;margin:0;padding-right:34px}
 .addc{display:block;width:78%;margin:0 auto 12px;padding:10px;border:1.5px dashed #8f8f8a;border-radius:12px;background:transparent;font-size:1.2rem;font-weight:700}
 .addc:hover{background:#dcdcd9}
 .ans{display:block;width:78%;margin:0 auto 14px;padding:11px 12px;border:1.5px solid #8f8f8a;border-radius:12px;background:#fbfbfa;text-align:center;font:600 .95rem 'Inter',sans-serif}
@@ -227,39 +229,49 @@ body.carry-hint .hcell{display:flex}
 </div>
 
 <script>
-const K = "braintest_editor_tests", MAXQ = 10, MAXC = 4;
+const KLEGACY = "braintest_editor_tests", MAXQ = 10, MAXC = 4, MAXA = 5;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let tests = [], cur = null, qi = 0, editId = null, currentUserId = null;
 
+/* ---------- Tests enregistrés dans le compte (table braintest_drafts) ---------- */
 async function loadUserTests(){
   if(!sb || !currentUserId) throw new Error("Aucun compte connecté.");
-  const { data, error } = await sb.from("braintest_drafts")
-    .select("local_id,name,questions,pub")
-    .eq("user_id", currentUserId)
-    .order("updated_at", { ascending:false });
+  const { data, error } = await sb.from("braintest_drafts").select("local_id,name,questions,pub")
+    .eq("user_id", currentUserId).order("updated_at", { ascending:false });
   if(error) throw error;
-  tests = (data || []).map(row => ({
-    id: row.local_id, name: row.name, questions: row.questions,
-    ...(row.pub ? { pub: row.pub } : {})
-  }));
+  tests = (data || []).map(r => ({ id: r.local_id, name: r.name, questions: r.questions, ...(r.pub ? { pub: r.pub } : {}) }));
   renderList();
 }
-
 async function save(t){
   if(!sb || !currentUserId) throw new Error("Aucun compte connecté.");
   const { error } = await sb.from("braintest_drafts").upsert({
-    user_id: currentUserId, local_id: t.id, name: t.name,
-    questions: t.questions, pub: t.pub || null, updated_at: new Date().toISOString()
-  }, { onConflict:"user_id,local_id" });
+    user_id: currentUserId, local_id: t.id, name: t.name, questions: t.questions,
+    pub: t.pub || null, updated_at: new Date().toISOString()
+  }, { onConflict: "user_id,local_id" });
   if(error) throw error;
 }
-
 async function deleteDraft(id){
   if(!sb || !currentUserId) throw new Error("Aucun compte connecté.");
-  const { error } = await sb.from("braintest_drafts")
-    .delete().eq("user_id", currentUserId).eq("local_id", id);
+  const { error } = await sb.from("braintest_drafts").delete().eq("user_id", currentUserId).eq("local_id", id);
   if(error) throw error;
+}
+// Anciens tests enregistrés sur l'ordinateur avant les comptes : repris une fois par le compte admin
+async function importLegacy(email){
+  if(String(email || "").toLowerCase() !== "alexandrebossboss666@gmail.com") return;
+  let old = null;
+  try{
+    if(localStorage.getItem("braintest_drafts_imported")) return;
+    old = JSON.parse(localStorage.getItem(KLEGACY) || "null");
+  }catch(e){ return; }
+  if(Array.isArray(old)){
+    const have = new Set(tests.map(t => t.id));
+    for(const t of old){
+      if(t && t.id && t.name && Array.isArray(t.questions) && !have.has(t.id)){ await save(t); tests.push(t); }
+    }
+  }
+  try{ localStorage.setItem("braintest_drafts_imported", "1"); }catch(e){}
+  renderList();
 }
 function newQ(type){ return { type, text:"", choices: type === "text" ? [] : [{ t:"Choix 1", ok:false }], answer:"" }; }
 const sig = t => JSON.stringify({ n: t.name, q: t.questions });
@@ -305,6 +317,7 @@ $("#tEdit").onclick = () => {
 
 /* ---------- Essai du test ---------- */
 let pt = null, pi = 0, pans = [], ptok = 0;
+const accepted = q => [q.answer].concat(q.alts || []);
 const norm = s => String(s).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 $("#tTry").onclick = () => {
   const t = tests.find(x => x.id === $("#tmenu").dataset.id);
@@ -363,7 +376,7 @@ function renderPlay(){
     const inp = $("#pans");
     const go = () => {
       if(done) return;
-      const good = norm(inp.value) === norm(q.answer);
+      const good = accepted(q).some(x => norm(inp.value) === norm(x));
       inp.disabled = true;
       endQ(good, good ? "Bonne réponse !" : "La réponse était : " + q.answer);
     };
@@ -376,7 +389,7 @@ function renderPlay(){
 function endPlay(){
   const n = pt.questions.length, g = pans.filter(Boolean).length;
   const rec = pt.questions.map((q, i) => {
-    const ans = q.type === "text" ? q.answer : q.choices.filter(c => c.ok).map(c => c.t).join(", ");
+    const ans = q.type === "text" ? accepted(q).join(" / ") : q.choices.filter(c => c.ok).map(c => c.t).join(", ");
     return `<div class="rec ${pans[i] ? "ok" : "ko"}">${i + 1}. ${esc(q.text)}<br><small>Bonne réponse : ${esc(ans)}</small></div>`;
   }).join("");
   $("#pcard").innerHTML = `<div class="prog">Essai terminé</div><p class="pq">${g} / ${n} bonnes réponses</p><div class="opts">${rec}</div><button class="vb go" id="pback">Retour aux tests</button>`;
@@ -405,7 +418,9 @@ $("#pYes").onclick = async () => {
   const key = (t.pub && t.pub.key) || null;
   const { data, error } = await sb.rpc("publish_quiz", { p_id: t.pub ? t.pub.id : null, p_key: key, p_name: t.name, p_questions: t.questions });
   if(error){ msg.style.color = "#c0342c"; msg.textContent = "Erreur : " + (error.message || "inconnue"); $("#pYes").disabled = false; return; }
-  t.pub = { id: data, key, sig: sig(t) }; try{ await save(t); }catch(e){ msg.style.color = "#c0342c"; msg.textContent = "Test publié, mais sauvegarde du brouillon impossible : " + (e.message || "erreur"); $("#pYes").disabled = false; return; } renderList();
+  t.pub = { id: data, key, sig: sig(t) };
+  try{ await save(t); }catch(e){ msg.style.color = "#c0342c"; msg.textContent = "Test publié, mais sauvegarde du brouillon impossible : " + (e.message || "erreur"); $("#pYes").disabled = false; return; }
+  renderList();
   $("#pov").classList.remove("show");
 };
 
@@ -426,8 +441,8 @@ $("#cYes").onclick = async () => {
     const { error } = await sb.rpc("unpublish_quiz", { p_id: t.pub.id, p_key: t.pub.key || null });
     if(error){ $("#cmsg").textContent = "Impossible de dépublier : " + (error.message || "erreur inconnue"); return; }
   }
+  try{ await deleteDraft(delId); }catch(e){ $("#cmsg").textContent = "Impossible de supprimer le test : " + (e.message || "erreur inconnue"); return; }
   tests = tests.filter(x => x.id !== delId);
-  try{ await deleteDraft(delId); }catch(e){ $("#cmsg").textContent = "Impossible de supprimer le brouillon : " + (e.message || "erreur inconnue"); return; }
   renderList();
   $("#cov").classList.remove("show");
 };
@@ -440,7 +455,11 @@ function renderEd(){
   const lbl = { single:"Choix unique", multi:"Choix multiples", text:"Réponse écrite" }[q.type];
   let b = "";
   if(q.type === "text"){
-    b = `<input id="ans" class="ans" maxlength="80" placeholder="Écris ici la bonne réponse" value="${esc(q.answer)}"><button class="vb" tabindex="-1">Valider</button>`;
+    const alts = q.alts || [];
+    b = `<input id="ans" class="ans" maxlength="80" placeholder="Écris ici la bonne réponse" value="${esc(q.answer)}">`
+      + alts.map((a, i) => `<div class="alt"><input class="ans" maxlength="80" data-a="${i}" placeholder="Autre réponse acceptée" value="${esc(a)}"><span class="x" data-ax="${i}" title="Supprimer cette réponse">✕</span></div>`).join("")
+      + (alts.length < MAXA ? '<button class="addc" id="addAlt" aria-label="Ajouter une autre réponse acceptée">+</button>' : "")
+      + '<button class="vb" tabindex="-1">Valider</button>';
   } else {
     b = q.choices.map((c, i) => `<div class="ch${c.ok ? " on" : ""}" data-i="${i}"><input maxlength="60" value="${esc(c.t)}">${q.choices.length > 1 ? '<span class="x" title="Supprimer ce choix">✕</span>' : ""}${q.mask === i ? '<span class="mk" data-mk>?</span>' : ""}</div>`).join("");
     if(q.choices.length < MAXC) b += '<button class="addc" id="addc">+</button>';
@@ -475,6 +494,18 @@ function renderEd(){
   const buEl = document.querySelector("[data-bulb]"); if(buEl) buEl.onpointerdown = e => pickExisting(e, "hint");
   $("#tMask").classList.toggle("off", q.type !== "single");
   const a = $("#ans"); if(a) a.oninput = e => { q.answer = e.target.value; };
+  document.querySelectorAll("[data-a]").forEach(inp => inp.oninput = e => { q.alts[+inp.dataset.a] = e.target.value; });
+  document.querySelectorAll("[data-ax]").forEach(x => x.onclick = () => { q.alts.splice(+x.dataset.ax, 1); if(!q.alts.length) delete q.alts; renderEd(); });
+  const aa = $("#addAlt");
+  if(aa){
+    aa.onclick = () => {
+      tip.style.display = "none";
+      q.alts = q.alts || []; q.alts.push(""); renderEd();
+      const last = document.querySelector('[data-a="' + (q.alts.length - 1) + '"]'); if(last) last.focus();
+    };
+    aa.onmouseenter = () => { const r = aa.getBoundingClientRect(); tip.textContent = TIPS.addAlt; tip.style.left = r.left + "px"; tip.style.top = (r.bottom + 8) + "px"; tip.style.display = "block"; };
+    aa.onmouseleave = () => { tip.style.display = "none"; };
+  }
   document.querySelectorAll(".ch").forEach(d => {
     const c = q.choices[d.dataset.i];
     d.querySelector("input").oninput = e => { c.t = e.target.value; };
@@ -517,7 +548,8 @@ let carry = null, moved = false, justPicked = false, suppress = false, focusHint
 const ghost = $("#ghost"), tip = $("#tip");
 const TIPS = {
   tMask: "Ceci est un cache choix, il permet de cacher un choix dans une question à choix unique pour rendre la question plus difficile.",
-  tHint: "Ceci est un indice, il permet d’ajouter un indice à la question, quel que soit son type."
+  tHint: "Ceci est un indice, il permet d’ajouter un indice à la question, quel que soit son type.",
+  addAlt: "Ajoute une autre réponse acceptée. Pratique quand il existe plusieurs façons de répondre : pour « Quelle est la capitale de la France ? », tu peux accepter « Paris » et « C’est Paris ». Chaque réponse ajoutée sera comptée comme bonne (les majuscules et les accents sont déjà ignorés)."
 };
 ["tMask", "tHint"].forEach(id => {
   const b = $("#" + id);
@@ -599,14 +631,15 @@ $("#annBtn").onclick = () => {
 $("#finBtn").onclick = async () => {
   for(let i = 0; i < cur.questions.length; i++){
     const q = cur.questions[i]; let p = "";
+    if(q.type === "text"){ const al = (q.alts || []).map(x => x.trim()).filter(Boolean); if(al.length) q.alts = al; else delete q.alts; }
     if(!q.text.trim()) p = "écris la question.";
     else if(q.type === "text" ? !q.answer.trim() : !q.choices.some(c => c.ok)) p = q.type === "text" ? "écris la bonne réponse." : "choisis la bonne réponse.";
     else if(q.type !== "text" && q.choices.some(c => !c.t.trim())) p = "un choix est vide.";
     if(p){ qi = i; renderEd(); $("#msg").textContent = "Question " + (i + 1) + " : " + p; return; }
   }
   const finished = cur;
-  if(editId) tests = tests.map(t => t.id === editId ? finished : t); else tests.push(finished);
   try{ await save(finished); }catch(e){ $("#msg").textContent = "Impossible d’enregistrer le test dans ton compte : " + (e.message || "erreur inconnue"); return; }
+  if(editId) tests = tests.map(t => t.id === editId ? finished : t); else tests.push(finished);
   cur = null; editId = null;
   renderList(); show("home");
 };
@@ -615,14 +648,18 @@ renderList();
 
 /* ---------- Compte : le logiciel n'est accessible qu'une fois connecté ---------- */
 (async () => {
-  if(!window.api || !sb) return;
+  if(!window.api) return;
+  if(!sb){ window.api.logout(); return; }
+  let session = null;
+  try{ const r = await sb.auth.getSession(); session = r.data && r.data.session; }catch(e){}
+  if(!session){ window.api.logout(); return; }
+  currentUserId = session.user.id;
+  $("#userMail").textContent = session.user.email || "";
+  $("#userBar").style.display = "flex";
+  $("#list").innerHTML = '<p class="empty">Chargement de tes tests…</p>';
   try{
-    const { data, error } = await sb.auth.getSession();
-    if(error || !data.session){ window.api.logout(); return; }
-    currentUserId = data.session.user.id;
-    $("#userMail").textContent = data.session.user.email || "";
-    $("#userBar").style.display = "flex";
     await loadUserTests();
+    await importLegacy(session.user.email);
   } catch(e){
     $("#list").innerHTML = '<p class="empty">Impossible de charger tes tests : ' + esc(e.message || "erreur inconnue") + '</p>';
   }
