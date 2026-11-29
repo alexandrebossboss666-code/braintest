@@ -97,7 +97,7 @@
     if(bb) bb.onclick = () => { const h = $id("qpHint"); h.style.display = h.style.display === "none" ? "block" : "none"; };
 
     const btns = [...card.querySelectorAll(".opt-btn")];
-    const goods = q.type === "text" ? q.answer : q.choices.filter(c => c.ok).map(c => c.t).join(", ");
+    const goods = q.type === "text" ? [q.answer].concat(Array.isArray(q.alts) ? q.alts : []).join(" / ") : q.choices.filter(c => c.ok).map(c => c.t).join(", ");
     let done = false;
     const next = (ok, given, fb) => {
       done = true;
@@ -138,7 +138,7 @@
       const inp = $id("qpIn");
       const go = () => {
         if(done) return;
-        const ok = norm(inp.value) === norm(q.answer);
+        const ok = [q.answer].concat(Array.isArray(q.alts) ? q.alts : []).some(x => norm(inp.value) === norm(String(x)));
         inp.disabled = true;
         next(ok, inp.value.trim(), ok ? "Bonne réponse !" : "La réponse était : " + q.answer);
       };
