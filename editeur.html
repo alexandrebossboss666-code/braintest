@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Éditeur de tests</title>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;600&family=Unbounded:wght@800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--card:#E7E7E5;--bd:#5c5c58;--gray:#c7c7c4;--acc:#FFBA6B;--accd:#e8a04f;--red:#c0342c;--ink:#26261f;--ok:#8bc46a}
@@ -26,6 +26,24 @@ button{font-family:inherit;cursor:pointer}
 .t{position:relative;background-color:#4a4a47;background-image:linear-gradient(rgba(210,210,206,.25) 1px,transparent 1px),linear-gradient(90deg,rgba(210,210,206,.25) 1px,transparent 1px);background-size:14px 14px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);border:2px solid #2c2c2a;border-radius:0;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%);padding:18px 10px;margin-bottom:10px;text-align:center;font:600 .95rem 'Space Grotesk',sans-serif;cursor:pointer;word-break:break-word}
 .t:hover{background-color:#5c5c58}
 .empty{margin:14px 6px;text-align:center;font-size:.8rem;color:#8a8a85}
+/* Bienvenue */
+.welcome{flex:0 1 560px;margin:100px 60px 40px auto;position:relative}
+.wtitle{display:inline-block;margin:0 0 26px;padding:14px 30px;border:3px dashed #000;border-radius:0;font:800 clamp(1.8rem,4vw,3.2rem)/1.1 'Unbounded','Space Grotesk',sans-serif;color:#000;letter-spacing:-.02em}
+.wtext{text-align:left;font-size:1rem;line-height:1.75;margin:0 0 14px;color:var(--ink)}
+.wtext a{color:#0088FF;text-decoration:none}
+.wtext code{font:600 .92em Consolas,'Courier New',monospace;background:#efefed;padding:1px 6px}
+.pencil-wrap{position:relative;width:360px;height:360px;max-width:100%;margin:14px auto 0}
+.pencil{--pc:#C9C9C9;position:absolute;left:50%;top:50%;width:460px;height:60px;margin:-30px 0 0 -230px;transform:rotate(-45deg)}
+.pc-tip{position:absolute;left:0;top:0;width:84px;height:60px;background:var(--pc);clip-path:polygon(0 50%,100% 0,100% 100%)}
+.pc-tip::before{content:"";position:absolute;inset:0;background:#fff;clip-path:polygon(13px 50%,calc(100% - 4px) 6px,calc(100% - 4px) calc(100% - 6px))}
+.pc-tip i{position:absolute;left:30px;top:0;bottom:0;width:4px;background:var(--pc)}
+.pc-body{position:absolute;left:80px;right:82px;top:0;height:60px;border-top:4px solid var(--pc);border-bottom:4px solid var(--pc)}
+.pc-body::before,.pc-body::after{content:"";position:absolute;left:0;right:0;height:4px;background:var(--pc)}
+.pc-body::before{top:15px}
+.pc-body::after{top:34px}
+.pc-eraser{position:absolute;right:0;top:0;width:86px;height:60px;border:4px solid var(--pc);border-radius:0 20px 20px 0}
+.pc-eraser::before{content:"";position:absolute;left:14px;top:-4px;bottom:-4px;width:4px;background:var(--pc)}
+@media (max-width:1000px){.pencil-wrap{display:none}}
 #userBar{position:fixed;top:14px;right:20px;display:none;align-items:center;gap:10px;font-size:.78rem;color:#6b6b67;z-index:6}
 #userBar button{border:none;background:none;padding:0;color:#0b6bd3;font:600 .78rem 'Inter',sans-serif;text-decoration:underline;cursor:pointer}
 .pub{position:absolute;top:6px;right:24px;width:14px;height:16px;filter:drop-shadow(2px 2px 0 #2f5fa3)}
@@ -158,6 +176,15 @@ body.carry-hint .hcell{display:flex}
     <button class="newbtn" id="newBtn" aria-label="Créer un test">+</button>
     <div class="col"><h2>Tests créés</h2><div id="list"></div></div>
   </div>
+  <section class="welcome">
+    <h1 class="wtitle">Bienvenue</h1>
+    <p class="wtext">Si vous avez téléchargé ce logiciel, c’est que vous connaissez probablement ce <a href="https://alexandrebossboss666-code.github.io/braintest/" target="_blank" rel="noopener noreferrer">site</a>.</p>
+    <p class="wtext">Le but de ce logiciel est de pouvoir créer vos propres tests pour les publier sur le fameux site, grâce à la commande <code>run a test</code>. Vous verrez votre test apparaître dans la liste, et tout le monde pourra le lancer.</p>
+    <p class="wtext">Pour commencer, cliquez sur le bouton + à gauche, donnez un nom à votre test, puis créez vos questions. Quand il est prêt, ouvrez son menu et choisissez « Publier le test ».</p>
+    <div class="pencil-wrap" aria-hidden="true">
+      <div class="pencil"><div class="pc-tip"><i></i></div><div class="pc-body"></div><div class="pc-eraser"></div></div>
+    </div>
+  </section>
 </div>
 
 <div id="tmenu"><button id="tEdit">Éditer le test</button><button id="tTry">Essayer le test</button><button id="tPub">Publier le test</button><button id="tDel">Supprimer le test</button></div>
