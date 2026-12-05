@@ -89,6 +89,16 @@ button{font-family:inherit;cursor:pointer}
 #ghost{position:fixed;display:none;pointer-events:none;z-index:150;transform:translate(-50%,-50%)}
 .gh-mask{width:34px;height:34px;background:#FFBA6B;border:2px solid #e8a04f;border-radius:8px;font:800 1.1rem/30px 'Space Grotesk',sans-serif;text-align:center;color:var(--ink)}
 .mk{position:absolute;top:-9px;right:-9px;width:22px;height:22px;background:#FFBA6B;border:1.5px solid #e8a04f;border-radius:6px;font:800 .8rem 'Space Grotesk',sans-serif;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none}
+.ibadge{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:3px solid #4c4c4c;border-radius:50%;background:#fff;color:#4c4c4c;font:700 17px/1 Georgia,'Times New Roman',serif;cursor:grab;touch-action:none;user-select:none}
+.tool .ibadge{width:32px;height:32px;cursor:inherit}
+#tInfo{background:#BEBEBE}
+.pib{position:absolute;left:calc(100% + 8px);top:50%;margin-top:-14px;cursor:help}
+.icell{position:absolute;left:calc(100% + 8px);top:50%;width:34px;height:34px;margin-top:-17px;border:2px dashed transparent;display:none;align-items:center;justify-content:center}
+body.carry-info .icell{display:flex;border-color:#4c4c4c;background:rgba(76,76,76,.08)}
+.icell.has{display:flex}
+.iline{width:78%;margin:-6px auto 12px}
+.iin{width:100%;padding:7px 10px;border:1.5px solid #8f8f8a;border-radius:8px;background:#f7f7f5;font:600 .82rem 'Inter',sans-serif}
+.iin:focus{outline:2px solid var(--accd)}
 .hcell{position:absolute;top:0;width:46px;height:46px;border:2px dashed #d4a800;background:rgba(255,212,59,.2);display:none;align-items:center;justify-content:center}
 .hcell[data-p="l"]{left:62px}
 .hcell[data-p="r"]{right:62px}
@@ -235,6 +245,7 @@ body.carry-hint .hcell{display:flex}
     <div class="tbar">Barre d’outils</div>
     <button class="tool" id="tMask" aria-label="Cache choix">?</button>
     <button class="tool" id="tHint" aria-label="Indice"><span class="bulb"></span></button>
+    <button class="tool" id="tInfo" aria-label="Info"><span class="ibadge">i</span></button>
     <div id="trash" aria-label="Poubelle"><span class="bin"></span></div>
     <div id="tip"></div>
     <div id="ghost"></div>
@@ -359,7 +370,7 @@ function renderPlay(){
   let b = "";
   if(q.type === "text") b = '<input id="pans" class="ans" maxlength="80" placeholder="Ta réponse" autocomplete="off"><button class="vb go" id="pval">Valider</button>';
   else {
-    b = q.choices.map((c, i) => { const m = q.type === "single" && q.mask === i; return `<div class="ch pc${m ? " mys" : ""}" data-i="${i}"><span class="l">${m ? "?" : esc(c.t)}</span></div>`; }).join("");
+    b = q.choices.map((c, i) => { const m = q.type === "single" && q.mask === i; return `<div class="ch pc${m ? " mys" : ""}" data-i="${i}"><span class="l">${m ? "?" : esc(c.t)}</span>${!m && typeof c.info === "string" && c.info.trim() ? `<span class="ibadge pib" data-ik="${i}">i</span>` : ""}</div>`; }).join("");
     if(q.type === "multi") b += '<button class="vb go" id="pval">Valider</button>';
   }
   const hh = q.hint && q.hint.text && q.hint.text.trim();
@@ -368,6 +379,13 @@ function renderPlay(){
     + `<div class="opts">${b}</div><p class="msg" id="pfb"></p>`
     + (hh ? `<button class="hb ${q.hint.pos}" id="pbulb" aria-label="Voir l’indice"><span class="bulb"></span></button>` : "");
   const els = [...document.querySelectorAll(".pc")];
+  tip.style.display = "none";
+  document.querySelectorAll(".pib").forEach(b => {
+    const text = String(q.choices[+b.dataset.ik].info);
+    b.onmouseenter = () => showTip(b, text);
+    b.onmouseleave = () => { tip.style.display = "none"; };
+    b.onclick = e => { e.stopPropagation(); if(tip.style.display === "block") tip.style.display = "none"; else showTip(b, text); };
+  });
   const pb = $("#pbulb"); if(pb) pb.onclick = () => { const h = $("#phint"); h.style.display = h.style.display === "none" ? "block" : "none"; };
   let done = false;
   const endQ = (good, fb) => {
@@ -475,6 +493,12 @@ $("#cYes").onclick = async () => {
 };
 
 /* ---------- Éditeur ---------- */
+function choiceHTML(q, c, i){
+  const has = c.info !== undefined;
+  const icell = q.mask === i ? "" : `<div class="icell${has ? " has" : ""}">${has ? `<span class="ibadge" data-ib="${i}">i</span>` : ""}</div>`;
+  const line = has ? `<div class="iline"><input class="iin" data-iin="${i}" maxlength="120" placeholder="Écris l’info de ce choix" value="${esc(c.info)}"></div>` : "";
+  return `<div class="ch${c.ok ? " on" : ""}" data-i="${i}"><input maxlength="60" value="${esc(c.t)}">${q.choices.length > 1 ? '<span class="x" title="Supprimer ce choix">✕</span>' : ""}${q.mask === i ? '<span class="mk" data-mk>?</span>' : ""}${icell}</div>${line}`;
+}
 function renderEd(){
   $("#msg").textContent = "";
   $("#tname").textContent = cur.name;
@@ -488,7 +512,7 @@ function renderEd(){
       + (alts.length < MAXA ? '<button class="addc" id="addAlt" aria-label="Ajouter une autre réponse acceptée">+</button>' : "")
       + '<button class="vb" tabindex="-1">Valider</button>';
   } else {
-    b = q.choices.map((c, i) => `<div class="ch${c.ok ? " on" : ""}" data-i="${i}"><input maxlength="60" value="${esc(c.t)}">${q.choices.length > 1 ? '<span class="x" title="Supprimer ce choix">✕</span>' : ""}${q.mask === i ? '<span class="mk" data-mk>?</span>' : ""}</div>`).join("");
+    b = q.choices.map((c, i) => choiceHTML(q, c, i)).join("");
     if(q.choices.length < MAXC) b += '<button class="addc" id="addc">+</button>';
     if(q.type === "multi") b += '<button class="vb" tabindex="-1">Valider</button>';
     b += '<p class="hint">Clique sur le contour d’un choix pour en faire la bonne réponse (re-clique pour annuler), ou sur le texte pour le modifier. Le ✕ supprime un choix.</p>';
@@ -519,6 +543,10 @@ function renderEd(){
   if(hi){ hi.oninput = e => { q.hint.text = e.target.value; }; if(focusHint){ hi.focus(); focusHint = false; } }
   const mkEl = document.querySelector("[data-mk]"); if(mkEl) mkEl.onpointerdown = e => pickExisting(e, "mask");
   const buEl = document.querySelector("[data-bulb]"); if(buEl) buEl.onpointerdown = e => pickExisting(e, "hint");
+  document.querySelectorAll("[data-ib]").forEach(el => el.onpointerdown = e => pickExisting(e, "info", +el.dataset.ib));
+  document.querySelectorAll("[data-iin]").forEach(inp => inp.oninput = e => { q.choices[+inp.dataset.iin].info = e.target.value; });
+  if(focusInfo !== null){ const f = document.querySelector('[data-iin="' + focusInfo + '"]'); if(f) f.focus(); focusInfo = null; }
+  $("#tInfo").classList.toggle("off", q.type === "text");
   $("#tMask").classList.toggle("off", q.type !== "single");
   const a = $("#ans"); if(a) a.oninput = e => { q.answer = e.target.value; };
   document.querySelectorAll("[data-a]").forEach(inp => inp.oninput = e => { q.alts[+inp.dataset.a] = e.target.value; });
@@ -537,7 +565,7 @@ function renderEd(){
     const c = q.choices[d.dataset.i];
     d.querySelector("input").oninput = e => { c.t = e.target.value; };
     d.onclick = e => {
-      if(e.target.tagName === "INPUT") return;
+      if(e.target.tagName === "INPUT" || e.target.closest(".icell")) return;
       if(e.target.classList.contains("x")){ const di = +d.dataset.i; q.choices.splice(di, 1); if(q.mask === di) delete q.mask; else if(q.mask > di) q.mask--; let k = 0; const mx = Math.max(1, q.choices.length - 1); q.choices.forEach(x => { if(x.ok && ++k > mx) x.ok = false; }); renderEd(); return; }
       if(q.type === "single"){ const was = c.ok; q.choices.forEach(x => x.ok = false); c.ok = !was; }
       else {
@@ -571,55 +599,73 @@ function renderEd(){
 }
 
 /* ---------- Outils : cache ? et indice ---------- */
-let carry = null, moved = false, justPicked = false, suppress = false, focusHint = false, sx = 0, sy = 0;
+let carry = null, moved = false, justPicked = false, suppress = false, focusHint = false, focusInfo = null, sx = 0, sy = 0;
 const ghost = $("#ghost"), tip = $("#tip");
 const TIPS = {
   tMask: "Ceci est un cache choix, il permet de cacher un choix dans une question à choix unique pour rendre la question plus difficile.",
   tHint: "Ceci est un indice, il permet d’ajouter un indice à la question, quel que soit son type.",
+  tInfo: "Ceci est un badge info, il permet d’expliquer ce que veut dire un choix : l’explication s’affiche quand on passe la souris sur le badge. Utilisable dans les questions à choix unique ou multiples, sauf sur un choix caché par un « ? ».",
   addAlt: "Ajoute une autre réponse acceptée. Pratique quand il existe plusieurs façons de répondre : pour « Quelle est la capitale de la France ? », tu peux accepter « Paris » et « C’est Paris ». Chaque réponse ajoutée sera comptée comme bonne (les majuscules et les accents sont déjà ignorés)."
 };
-["tMask", "tHint"].forEach(id => {
+["tMask", "tHint", "tInfo"].forEach(id => {
   const b = $("#" + id);
   b.onmouseenter = () => { const r = b.getBoundingClientRect(); tip.textContent = TIPS[id]; tip.style.left = (r.right + 8) + "px"; tip.style.top = r.top + "px"; tip.style.display = "block"; };
   b.onmouseleave = () => { tip.style.display = "none"; };
-  b.onpointerdown = e => { if(!b.classList.contains("off")) startCarry(e, id === "tMask" ? "mask" : "hint", null); };
+  b.onpointerdown = e => { if(!b.classList.contains("off")) startCarry(e, { tMask: "mask", tHint: "hint", tInfo: "info" }[id], null); };
 });
+function showTip(el, text){ const r = el.getBoundingClientRect(); tip.textContent = text; tip.style.left = Math.max(8, Math.min(r.right + 8, window.innerWidth - 250)) + "px"; tip.style.top = r.top + "px"; tip.style.display = "block"; }
 function moveGhost(e){ ghost.style.left = e.clientX + "px"; ghost.style.top = e.clientY + "px"; }
 function block(){ suppress = true; setTimeout(() => { suppress = false; }, 0); }
 function startCarry(e, kind, orig){
   carry = { kind, orig, text: orig && orig.text ? orig.text : "" };
   ghost.className = "gh-" + kind;
-  ghost.innerHTML = kind === "mask" ? "?" : '<span class="bulb"></span>';
+  ghost.innerHTML = kind === "mask" ? "?" : kind === "info" ? '<span class="ibadge">i</span>' : '<span class="bulb"></span>';
   ghost.style.display = "block";
   document.body.classList.toggle("carry-hint", kind === "hint");
+  document.body.classList.toggle("carry-info", kind === "info");
   if(orig) $("#trash").classList.add("hot");
   moveGhost(e); sx = e.clientX; sy = e.clientY; moved = false; justPicked = true;
   tip.style.display = "none"; e.preventDefault();
 }
-function pickExisting(e, kind){
+function pickExisting(e, kind, idx){
   const q = cur.questions[qi];
-  const orig = kind === "mask" ? { i: q.mask } : { pos: q.hint.pos, text: q.hint.text };
-  if(kind === "mask") delete q.mask; else delete q.hint;
+  let orig;
+  if(kind === "mask"){ orig = { i: q.mask }; delete q.mask; }
+  else if(kind === "info"){ orig = { i: idx, text: q.choices[idx].info || "" }; delete q.choices[idx].info; }
+  else { orig = { pos: q.hint.pos, text: q.hint.text }; delete q.hint; }
   renderEd();
   startCarry(e, kind, orig);
 }
 function endCarry(){
   carry = null; ghost.style.display = "none";
-  document.body.classList.remove("carry-hint"); $("#trash").classList.remove("hot");
+  document.body.classList.remove("carry-hint", "carry-info"); $("#trash").classList.remove("hot");
 }
 function restoreOrig(c, q){
   if(!c.orig) return;
-  if(c.kind === "mask") q.mask = c.orig.i; else q.hint = { pos: c.orig.pos, text: c.orig.text };
+  if(c.kind === "mask") q.mask = c.orig.i;
+  else if(c.kind === "info"){ const ch = q.choices[c.orig.i]; if(ch) ch.info = c.orig.text; }
+  else q.hint = { pos: c.orig.pos, text: c.orig.text };
 }
 function dropCarry(e){
   const c = carry, q = cur.questions[qi];
   const el = document.elementFromPoint(e.clientX, e.clientY);
   const ch = el && el.closest(".ch"), cl = el && el.closest(".hcell"), tr = el && el.closest("#trash");
   endCarry(); block();
-  if(c.kind === "mask" && ch && q.type === "single") q.mask = +ch.dataset.i;
+  let note = "";
+  if(c.kind === "mask" && ch && q.type === "single"){
+    const i = +ch.dataset.i;
+    if(q.choices[i].info !== undefined){ note = "Ce choix a une info : il ne peut pas recevoir de cache « ? »."; restoreOrig(c, q); }
+    else q.mask = i;
+  }
+  else if(c.kind === "info" && ch && q.type !== "text"){
+    const i = +ch.dataset.i;
+    if(q.mask === i){ note = "Ce choix est caché par un « ? » : il ne peut pas recevoir d’info."; restoreOrig(c, q); }
+    else { q.choices[i].info = c.text || q.choices[i].info || ""; focusInfo = i; }
+  }
   else if(c.kind === "hint" && cl){ q.hint = { pos: cl.dataset.p, text: c.text || (q.hint && q.hint.text) || "" }; focusHint = true; }
   else if(!tr) restoreOrig(c, q);
   renderEd();
+  if(note) $("#msg").textContent = note;
 }
 document.addEventListener("pointermove", e => {
   if(!carry) return;
@@ -659,6 +705,7 @@ $("#finBtn").onclick = async () => {
   for(let i = 0; i < cur.questions.length; i++){
     const q = cur.questions[i]; let p = "";
     if(q.type === "text"){ const al = (q.alts || []).map(x => x.trim()).filter(Boolean); if(al.length) q.alts = al; else delete q.alts; }
+    else q.choices.forEach(c => { if(c.info !== undefined){ c.info = c.info.trim(); if(!c.info) delete c.info; } });
     if(!q.text.trim()) p = "écris la question.";
     else if(q.type === "text" ? !q.answer.trim() : !q.choices.some(c => c.ok)) p = q.type === "text" ? "écris la bonne réponse." : "choisis la bonne réponse.";
     else if(q.type !== "text" && q.choices.some(c => !c.t.trim())) p = "un choix est vide.";
