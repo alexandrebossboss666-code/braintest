@@ -39,8 +39,22 @@
 .qp-hb.r{right:30px}
 .qp-bulb{position:relative;display:inline-block;width:18px;height:26px}
 .qp-bulb::before{content:"";position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:#FFD43B;box-shadow:0 0 6px rgba(255,200,0,.7)}
-.qp-bulb::after{content:"";position:absolute;left:4px;top:18px;width:10px;height:6px;background:#8f8f8a;border-radius:0 0 3px 3px}`;
+.qp-bulb::after{content:"";position:absolute;left:4px;top:18px;width:10px;height:6px;background:#8f8f8a;border-radius:0 0 3px 3px}
+.qp-row{position:relative;width:78%}
+.qp-row .opt-btn{width:100%}
+.qp-ib{position:absolute;left:calc(100% + 8px);top:50%;margin-top:-14px;width:28px;height:28px;border:3px solid #4c4c4c;border-radius:50%;background:#fff;color:#4c4c4c;display:flex;align-items:center;justify-content:center;font:700 17px/1 Georgia,'Times New Roman',serif;cursor:help;user-select:none}
+#qpTip{position:fixed;display:none;max-width:250px;background:#fff;border:2px solid #000;padding:8px 10px;color:#000;font:400 .8rem/1.4 'Inter',sans-serif;z-index:1100;pointer-events:none}`;
   document.head.appendChild(st);
+  const qpTip = document.createElement("div");
+  qpTip.id = "qpTip";
+  document.body.appendChild(qpTip);
+  function showQpTip(el, text){
+    const r = el.getBoundingClientRect();
+    qpTip.textContent = text;
+    qpTip.style.left = Math.max(8, Math.min(r.right + 8, window.innerWidth - 260)) + "px";
+    qpTip.style.top = r.top + "px";
+    qpTip.style.display = "block";
+  }
 
   /* ---------- Bilans « Quiz public » dans la colonne Bilan ---------- */
   const baseRender = renderBilanList;
@@ -79,11 +93,12 @@
 
   function playQ(i){
     const cur = qz, q = cur.questions[i], n = cur.questions.length, card = $id("card");
+    qpTip.style.display = "none";
     let body;
     if(q.type === "text"){
       body = '<div class="field" style="width:78%;margin:0 auto"><input type="text" id="qpIn" maxlength="80" autocomplete="off" placeholder="Ta réponse"></div><button class="qp-val" id="qpVal">Valider</button>';
     } else {
-      body = '<div class="options">' + q.choices.map((c, k) => { const m = q.type === "single" && q.mask === k; return '<button class="opt-btn' + (m ? ' mystery-card' : '') + '" data-k="' + k + '">' + (m ? "?" : escapeHtml(c.t)) + '</button>'; }).join("") + '</div>'
+      body = '<div class="options">' + q.choices.map((c, k) => { const m = q.type === "single" && q.mask === k; return '<div class="qp-row"><button class="opt-btn' + (m ? ' mystery-card' : '') + '" data-k="' + k + '">' + (m ? "?" : escapeHtml(c.t)) + '</button>' + (!m && typeof c.info === "string" && c.info.trim() ? '<span class="qp-ib" data-ik="' + k + '">i</span>' : '') + '</div>'; }).join("") + '</div>'
         + (q.type === "multi" ? '<button class="qp-val" id="qpVal">Valider</button>' : "");
     }
     const hh = q.hint && typeof q.hint.text === "string" && q.hint.text.trim();
@@ -96,6 +111,12 @@
     const bb = $id("qpBulb");
     if(bb) bb.onclick = () => { const h = $id("qpHint"); h.style.display = h.style.display === "none" ? "block" : "none"; };
 
+    card.querySelectorAll(".qp-ib").forEach(b => {
+      const text = String(q.choices[+b.dataset.ik].info);
+      b.onmouseenter = () => showQpTip(b, text);
+      b.onmouseleave = () => { qpTip.style.display = "none"; };
+      b.onclick = e => { e.stopPropagation(); if(qpTip.style.display === "block") qpTip.style.display = "none"; else showQpTip(b, text); };
+    });
     const btns = [...card.querySelectorAll(".opt-btn")];
     const goods = q.type === "text" ? [q.answer].concat(Array.isArray(q.alts) ? q.alts : []).join(" / ") : q.choices.filter(c => c.ok).map(c => c.t).join(", ");
     let done = false;
@@ -149,6 +170,7 @@
   }
 
   function endQuiz(){
+    qpTip.style.display = "none";
     const d = load(), good = qz.rec.filter(r => r.ok).length;
     const b = { id: Date.now().toString(36), n: d.next, name: qz.name, good, total: qz.rec.length, rec: qz.rec };
     d.items.unshift(b); d.next++; save(d);
