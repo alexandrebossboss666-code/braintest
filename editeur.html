@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
+<script>if(!window.api){ document.documentElement.style.display = "none"; location.replace("./"); }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Éditeur de tests</title>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;600&family=Unbounded:wght@800&display=swap" rel="stylesheet">
@@ -240,6 +241,9 @@ body.carry-hint .hcell{display:flex}
   </div>
 </div>
 
+<div id="tip"></div>
+<div id="ghost"></div>
+
 <div id="editor">
   <aside class="tools">
     <div class="tbar">Barre d’outils</div>
@@ -247,8 +251,6 @@ body.carry-hint .hcell{display:flex}
     <button class="tool" id="tHint" aria-label="Indice"><span class="bulb"></span></button>
     <button class="tool" id="tInfo" aria-label="Info"><span class="ibadge">i</span></button>
     <div id="trash" aria-label="Poubelle"><span class="bin"></span></div>
-    <div id="tip"></div>
-    <div id="ghost"></div>
   </aside>
   <main class="stage">
     <div class="tname d" id="tname"></div>
