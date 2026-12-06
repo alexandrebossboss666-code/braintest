@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
+<script>if(!window.api){ document.documentElement.style.display = "none"; location.replace("./"); }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Connexion</title>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -38,7 +39,7 @@ h1{font:700 1.35rem 'Space Grotesk',sans-serif;text-align:center;margin:0 0 18px
 </main>
 <script>
 const SB_URL = "https://alrcdwhyrgqqrfyxqklg.supabase.co", SB_KEY = "sb_publishable_AXSZBIjcBZbAVosgFccfYQ_dUVhaXa0";
-const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:false } });
+const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:false } }) : null;
 const $ = id => document.getElementById(id);
 let mode = "in";
 
@@ -61,6 +62,7 @@ function fr(e){
   return "Erreur : " + ((e && e.message) || e);
 }
 async function submit(){
+  if(!sb){ say("Connexion internet requise."); return; }
   const email = $("em").value.trim(), pw = $("pw").value;
   if(!email || !pw){ say("Renseigne ton email et ton mot de passe."); return; }
   if(mode === "up"){
@@ -91,6 +93,7 @@ $("go").onclick = submit;
 
 // Session déjà ouverte : on entre directement, sans afficher cette fenêtre
 (async () => {
+  if(!sb){ $("box").style.visibility = "visible"; say("Connexion internet requise pour te connecter."); if(window.api) window.api.showLogin(); return; }
   try{
     const { data } = await sb.auth.getSession();
     if(data.session && window.api){ window.api.loggedIn(); return; }
