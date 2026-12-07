@@ -172,6 +172,7 @@
   function endQuiz(){
     qpTip.style.display = "none";
     const d = load(), good = qz.rec.filter(r => r.ok).length;
+    if(qz.playId) sb.rpc("finish_play", { p_play: qz.playId, p_score: good, p_total: qz.rec.length }).then(() => {}, () => {});
     const b = { id: Date.now().toString(36), n: d.next, name: qz.name, good, total: qz.rec.length, rec: qz.rec };
     d.items.unshift(b); d.next++; save(d);
     qz = null;
@@ -186,9 +187,12 @@
       const { data, error } = await sb.rpc("get_quiz", { p_id: id });
       if(error || !data || !data[0]){ termPrint("Test introuvable (il a peut-être été retiré).", "err"); return; }
       termPanel.classList.remove("show");
-      qz = { name: data[0].name, questions: data[0].questions, rec: [] };
+      const run = { name: data[0].name, questions: data[0].questions, rec: [], playId: null };
+      qz = run;
       step = 99;
       playQ(0);
+      // Statistiques anonymes : début de partie (une erreur n'empêche jamais de jouer)
+      sb.rpc("start_play", { p_quiz: id }).then(r => { if(r && !r.error && r.data) run.playId = r.data; }, () => {});
     } catch(e){ termPrint("Erreur de connexion, réessaie.", "err"); }
   }
 
