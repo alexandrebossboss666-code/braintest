@@ -50,6 +50,15 @@ button{font-family:inherit;cursor:pointer}
 .pub{position:absolute;top:6px;right:24px;width:14px;height:16px;filter:drop-shadow(2px 2px 0 #2f5fa3)}
 .pub::before{content:"";position:absolute;left:0;top:0;border:7px solid transparent;border-top:0;border-bottom:8px solid #FFD43B}
 .pub::after{content:"";position:absolute;left:4px;top:8px;width:6px;height:8px;background:#FFD43B}
+.stchart{display:flex;align-items:flex-end;gap:14px;height:250px;border-bottom:2px solid #1c1c18}
+.stcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.stval{font:700 .85rem 'Space Grotesk',sans-serif;margin-bottom:6px;text-align:center}
+.stbar{width:100%;max-width:64px;height:190px;display:flex;align-items:flex-end}
+.stbar i{display:block;width:100%;height:0;border-radius:8px 8px 0 0;transition:height .6s ease}
+.stlabs{display:flex;gap:14px;margin-top:8px}
+.stlab{flex:1;text-align:center;font-size:.74rem;font-weight:600;line-height:1.3}
+.stmsg{text-align:center;font-size:.9rem;margin:24px 0;color:#6b6b67}
+.stnote{font-size:.74rem;color:#6b6b67;line-height:1.5;margin:14px 0 0}
 .cond{font-size:.85rem;line-height:1.5;margin:0 0 14px}
 .box .chk{display:flex;gap:8px;align-items:center;font-size:.85rem;font-weight:600;cursor:pointer;margin:0}
 .box .chk input{width:auto;padding:0}
@@ -198,13 +207,21 @@ body.carry-hint .hcell{display:flex}
   </section>
 </div>
 
-<div id="tmenu"><button id="tEdit">Éditer le test</button><button id="tTry">Essayer le test</button><button id="tPub">Publier le test</button><button id="tDel">Supprimer le test</button></div>
+<div id="tmenu"><button id="tEdit">Éditer le test</button><button id="tTry">Essayer le test</button><button id="tPub">Publier le test</button><button id="tStat">Voir les statistiques</button><button id="tDel">Supprimer le test</button></div>
 
 <div class="ov" id="ov">
   <div class="box">
     <label for="nameIn">Nom du test</label>
     <input id="nameIn" maxlength="40" autocomplete="off">
     <button class="create" id="createBtn">Créer</button>
+  </div>
+</div>
+
+<div class="ov" id="sov">
+  <div class="box" style="width:460px">
+    <h2 class="d" id="stTitle" style="margin:0 0 16px;font-size:1.05rem;text-align:center"></h2>
+    <div id="stBody"></div>
+    <button class="create" id="stClose" style="background:var(--gray);color:var(--ink)">Fermer</button>
   </div>
 </div>
 
@@ -221,7 +238,7 @@ body.carry-hint .hcell{display:flex}
 <div class="ov" id="pov">
   <div class="box">
     <h2 class="d" style="margin:0 0 12px;font-size:1.05rem;text-align:center">Conditions de publication</h2>
-    <p class="cond">En publiant ce test, je confirme qu’il ne contient aucun contenu illégal, haineux, violent ou sexuel, ni donnée personnelle. Il sera visible et jouable par tous les visiteurs du site, et l’administrateur peut le supprimer à tout moment.</p>
+    <p class="cond">En publiant ce test, je confirme qu’il ne contient aucun contenu illégal, haineux, violent ou sexuel, ni donnée personnelle. Il sera visible et jouable par tous les visiteurs du site, et l’administrateur peut le supprimer à tout moment. Les parties jouées sont comptées de façon anonyme (réussite, abandons, temps moyen) et visibles uniquement par moi.</p>
     <label class="chk"><input type="checkbox" id="pAcc"> J’accepte ces conditions</label>
     <p class="msg" id="pMsg"></p>
     <div style="display:flex;gap:10px">
@@ -331,6 +348,7 @@ function renderList(){
     const tt = tests.find(x => x.id === el.dataset.id);
     $("#tPub").textContent = tt && tt.pub ? "Mettre à jour la publication" : "Publier le test";
     $("#tPub").disabled = !!(tt && tt.pub && tt.pub.sig === sig(tt));
+    $("#tStat").disabled = !(tt && tt.pub);
     m.classList.add("show");
   });
 }
@@ -470,6 +488,41 @@ $("#pYes").onclick = async () => {
   renderList();
   $("#pov").classList.remove("show");
 };
+
+/* ---------- Statistiques d'un test publié ---------- */
+const fmtTime = s => s < 60 ? Math.round(s) + " s" : Math.floor(s / 60) + " min " + String(Math.round(s % 60)).padStart(2, "0") + " s";
+function stMsg(text){ $("#stBody").innerHTML = '<p class="stmsg">' + esc(text) + '</p>'; }
+function renderStats(r){
+  const players = Number(r && r.players) || 0;
+  if(!players){ stMsg("Personne n’a encore essayé ce test."); return; }
+  const succ = Number(r.success_pct) || 0, aband = Number(r.abandon_pct) || 0, time = Number(r.avg_time_s) || 0, fin = Number(r.finished) || 0;
+  const pMax = [10, 50, 100, 500, 1000, 5000].find(x => x >= players) || players;
+  const tMax = [60, 120, 300, 600, 1800, 3600].find(x => x >= time) || Math.max(time, 60);
+  const cols = [
+    { c: "#129C06", h: succ, label: "Taux de réussite", val: Math.round(succ) + " %" },
+    { c: "#F56800", h: players / pMax * 100, label: "Joueurs", val: String(players) },
+    { c: "#C91212", h: aband, label: "Taux d’abandon", val: Math.round(aband) + " %" },
+    { c: "#126EC9", h: time / tMax * 100, label: "Temps moyen", val: fmtTime(time) }
+  ];
+  $("#stBody").innerHTML = '<div class="stchart">' + cols.map(k =>
+      '<div class="stcol"><div class="stval">' + k.val + '</div><div class="stbar"><i style="background:' + k.c + '" data-h="' + Math.max(2, Math.min(100, k.h)) + '"></i></div></div>').join("") + '</div>'
+    + '<div class="stlabs">' + cols.map(k => '<div class="stlab">' + k.label + '</div>').join("") + '</div>'
+    + '<p class="stnote">' + fin + ' partie' + (fin > 1 ? "s" : "") + ' terminée' + (fin > 1 ? "s" : "") + ' sur ' + players + '. Échelles : réussite et abandon sur 100 %, joueurs sur ' + pMax + ', temps sur ' + fmtTime(tMax) + '.<br>Données anonymes. Un joueur qui quitte ou rafraîchit la page est compté comme abandon au bout de 30 minutes.</p>';
+  requestAnimationFrame(() => document.querySelectorAll("#stBody .stbar i").forEach(i => { i.style.height = i.dataset.h + "%"; }));
+}
+$("#tStat").onclick = async () => {
+  const t = tests.find(x => x.id === $("#tmenu").dataset.id);
+  if(!t || !t.pub) return;
+  $("#stTitle").textContent = "Statistiques · " + t.name;
+  stMsg("Chargement…");
+  $("#sov").classList.add("show");
+  if(!sb){ stMsg("Connexion impossible : vérifie ta connexion internet."); return; }
+  const { data, error } = await sb.rpc("quiz_stats", { p_quiz: t.pub.id });
+  if(error){ stMsg("Impossible de charger les statistiques : " + (error.message || "erreur inconnue")); return; }
+  renderStats(data && data[0]);
+};
+$("#stClose").onclick = () => $("#sov").classList.remove("show");
+$("#sov").onclick = e => { if(e.target === $("#sov")) $("#sov").classList.remove("show"); };
 
 let delId = null;
 $("#tDel").onclick = () => {
