@@ -50,13 +50,21 @@ button{font-family:inherit;cursor:pointer}
 .pub{position:absolute;top:6px;right:24px;width:14px;height:16px;filter:drop-shadow(2px 2px 0 #2f5fa3)}
 .pub::before{content:"";position:absolute;left:0;top:0;border:7px solid transparent;border-top:0;border-bottom:8px solid #FFD43B}
 .pub::after{content:"";position:absolute;left:4px;top:8px;width:6px;height:8px;background:#FFD43B}
-.stchart{display:flex;align-items:flex-end;gap:14px;height:250px;border-bottom:2px solid #1c1c18}
-.stcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
-.stval{font:700 .85rem 'Space Grotesk',sans-serif;margin-bottom:6px;text-align:center}
-.stbar{width:100%;max-width:64px;height:190px;display:flex;align-items:flex-end}
+.stplot{position:relative;height:250px;border-bottom:2px solid #1c1c18;margin-left:46px}
+.gl{position:absolute;left:0;right:0;height:0;border-top:1px dashed #cfcfcc}
+.gl b{position:absolute;left:-46px;top:-8px;width:38px;text-align:right;font:600 .7rem 'Inter',sans-serif;color:#6b6b67}
+.stcols{position:relative;display:flex;justify-content:center;align-items:flex-end;gap:56px;height:100%}
+.stcol{width:92px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.stval{font:700 .95rem 'Space Grotesk',sans-serif;margin-bottom:6px}
+.stbar{width:100%;height:190px;display:flex;align-items:flex-end}
 .stbar i{display:block;width:100%;height:0;border-radius:8px 8px 0 0;transition:height .6s ease}
-.stlabs{display:flex;gap:14px;margin-top:8px}
-.stlab{flex:1;text-align:center;font-size:.74rem;font-weight:600;line-height:1.3}
+.stlabs{display:flex;justify-content:center;gap:56px;margin:8px 0 0 46px}
+.stlab{width:92px;text-align:center;font-size:.78rem;font-weight:600;line-height:1.3}
+.sth{margin:22px 0 8px;font:700 .95rem 'Space Grotesk',sans-serif}
+.sttab{width:100%;border-collapse:collapse}
+.sttab td{border:1.5px solid #1c1c18;padding:9px 12px;font-size:.88rem}
+.sttab td:first-child{font-weight:600;border-left-width:6px}
+.sttab td:last-child{text-align:right;font:700 .95rem 'Space Grotesk',sans-serif;width:38%}
 .stmsg{text-align:center;font-size:.9rem;margin:24px 0;color:#6b6b67}
 .stnote{font-size:.74rem;color:#6b6b67;line-height:1.5;margin:14px 0 0}
 .cond{font-size:.85rem;line-height:1.5;margin:0 0 14px}
@@ -496,18 +504,18 @@ function renderStats(r){
   const players = Number(r && r.players) || 0;
   if(!players){ stMsg("Personne n’a encore essayé ce test."); return; }
   const succ = Number(r.success_pct) || 0, aband = Number(r.abandon_pct) || 0, time = Number(r.avg_time_s) || 0, fin = Number(r.finished) || 0;
-  const pMax = [10, 50, 100, 500, 1000, 5000].find(x => x >= players) || players;
-  const tMax = [60, 120, 300, 600, 1800, 3600].find(x => x >= time) || Math.max(time, 60);
   const cols = [
     { c: "#129C06", h: succ, label: "Taux de réussite", val: Math.round(succ) + " %" },
-    { c: "#F56800", h: players / pMax * 100, label: "Joueurs", val: String(players) },
-    { c: "#C91212", h: aband, label: "Taux d’abandon", val: Math.round(aband) + " %" },
-    { c: "#126EC9", h: time / tMax * 100, label: "Temps moyen", val: fmtTime(time) }
+    { c: "#C91212", h: aband, label: "Taux d’abandon", val: Math.round(aband) + " %" }
   ];
-  $("#stBody").innerHTML = '<div class="stchart">' + cols.map(k =>
-      '<div class="stcol"><div class="stval">' + k.val + '</div><div class="stbar"><i style="background:' + k.c + '" data-h="' + Math.max(2, Math.min(100, k.h)) + '"></i></div></div>').join("") + '</div>'
+  const row = (color, label, value) => '<tr><td style="border-left-color:' + color + '">' + label + '</td><td>' + value + '</td></tr>';
+  $("#stBody").innerHTML =
+    '<div class="stplot"><i class="gl" style="bottom:0"><b>0 %</b></i><i class="gl" style="bottom:95px"><b>50 %</b></i><i class="gl" style="bottom:190px"><b>100 %</b></i>'
+    + '<div class="stcols">' + cols.map(k => '<div class="stcol"><div class="stval">' + k.val + '</div><div class="stbar"><i style="background:' + k.c + '" data-h="' + Math.max(0, Math.min(100, k.h)) + '"></i></div></div>').join("") + '</div></div>'
     + '<div class="stlabs">' + cols.map(k => '<div class="stlab">' + k.label + '</div>').join("") + '</div>'
-    + '<p class="stnote">' + fin + ' partie' + (fin > 1 ? "s" : "") + ' terminée' + (fin > 1 ? "s" : "") + ' sur ' + players + '. Échelles : réussite et abandon sur 100 %, joueurs sur ' + pMax + ', temps sur ' + fmtTime(tMax) + '.<br>Données anonymes. Un joueur qui quitte ou rafraîchit la page est compté comme abandon au bout de 30 minutes.</p>';
+    + '<div class="sth">Autres informations</div>'
+    + '<table class="sttab">' + row("#F56800", "Nombre de joueurs", players) + row("#126EC9", "Temps moyen", fmtTime(time)) + '</table>'
+    + '<p class="stnote">' + fin + ' partie' + (fin > 1 ? "s" : "") + ' terminée' + (fin > 1 ? "s" : "") + ' sur ' + players + '. Données anonymes. Un joueur qui quitte ou rafraîchit la page est compté comme abandon au bout de 30 minutes.</p>';
   requestAnimationFrame(() => document.querySelectorAll("#stBody .stbar i").forEach(i => { i.style.height = i.dataset.h + "%"; }));
 }
 $("#tStat").onclick = async () => {
