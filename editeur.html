@@ -47,9 +47,8 @@ button{font-family:inherit;cursor:pointer}
 @media (max-width:1000px){.pencil-wrap{display:none}}
 #userBar{position:fixed;top:14px;right:20px;display:none;align-items:center;gap:10px;font-size:.78rem;color:#6b6b67;z-index:6}
 #userBar button{border:none;background:none;padding:0;color:#0b6bd3;font:600 .78rem 'Inter',sans-serif;text-decoration:underline;cursor:pointer}
-.pub{position:absolute;top:6px;right:24px;width:14px;height:16px;filter:drop-shadow(2px 2px 0 #2f5fa3)}
-.pub::before{content:"";position:absolute;left:0;top:0;border:7px solid transparent;border-top:0;border-bottom:8px solid #FFD43B}
-.pub::after{content:"";position:absolute;left:4px;top:8px;width:6px;height:8px;background:#FFD43B}
+.pub{position:absolute;top:6px;right:24px;width:26px;height:26px;border-radius:4.5px;background:linear-gradient(to right,#FFD600 50%,#0645FF 50%);display:flex;align-items:center;justify-content:center}
+.pub::before{content:"";width:15px;height:17px;background:linear-gradient(to right,#0645FF 50%,#FFD600 50%);clip-path:polygon(50% 0%,100% 42%,75% 42%,75% 100%,25% 100%,25% 42%,0% 42%)}
 .stplot{position:relative;height:250px;border-bottom:2px solid #1c1c18;margin-left:46px}
 .gl{position:absolute;left:0;right:0;height:0;border-top:1px dashed #cfcfcc}
 .gl b{position:absolute;left:-46px;top:-8px;width:38px;text-align:right;font:600 .7rem 'Inter',sans-serif;color:#6b6b67}
@@ -191,6 +190,10 @@ body.carry-hint .hcell{display:flex}
 .msg{min-height:1.2em;margin:14px 0 0;font-size:.85rem;font-weight:600;color:var(--red);text-align:center}
 .fin{position:fixed;right:24px;bottom:24px;border:none;border-radius:14px;padding:13px 22px;background:var(--acc);color:#3a2408;font:600 .95rem 'Space Grotesk',sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.15);z-index:6}
 .fin:hover{background:var(--accd)}
+.fin:disabled{opacity:.85;cursor:wait}
+.fin.ann:disabled{opacity:.5}
+.spin{display:inline-block;width:14px;height:14px;border:2.5px solid rgba(58,36,8,.3);border-top-color:#3a2408;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
 @media (max-width:760px){.side{margin-left:20px;width:calc(100% - 40px)}.tools{display:none}.card{padding:22px 18px}}
 </style>
 </head>
@@ -764,6 +767,11 @@ $("#annBtn").onclick = () => {
   else ask(editId ? "Annuler toutes les modifications de ce test ?" : "Quitter sans enregistrer ce test ?", "Continuer l’édition", "Annuler les modifications", leave);
 };
 
+function setFinLoading(on){
+  const b = $("#finBtn");
+  b.disabled = on; $("#annBtn").disabled = on;
+  b.innerHTML = on ? '<span class="spin"></span>Enregistrement…' : "Terminer la création du test";
+}
 $("#finBtn").onclick = async () => {
   for(let i = 0; i < cur.questions.length; i++){
     const q = cur.questions[i]; let p = "";
@@ -775,7 +783,10 @@ $("#finBtn").onclick = async () => {
     if(p){ qi = i; renderEd(); $("#msg").textContent = "Question " + (i + 1) + " : " + p; return; }
   }
   const finished = cur;
-  try{ await save(finished); }catch(e){ $("#msg").textContent = "Impossible d’enregistrer le test dans ton compte : " + (e.message || "erreur inconnue"); return; }
+  setFinLoading(true);
+  try{ await Promise.all([save(finished), new Promise(r => setTimeout(r, 400))]); }
+  catch(e){ setFinLoading(false); $("#msg").textContent = "Impossible d’enregistrer le test dans ton compte : " + (e.message || "erreur inconnue"); return; }
+  setFinLoading(false);
   if(editId) tests = tests.map(t => t.id === editId ? finished : t); else tests.push(finished);
   cur = null; editId = null;
   renderList(); show("home");
